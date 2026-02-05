@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>VibraTek – Asset & OEE Intelligence</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent: #00ff99;
+            --danger: #ff4444;
+            --warning: #facc15;
+            --info: #00aaff;
+            --text: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: radial-gradient(circle at top left, #0d1117, #06080f);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        nav {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            display: flex;
+            justify-content: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--glass-border);
+            z-index: 100;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #666;
+            padding: 12px 18px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: 0.3s;
+        }
+
+        .tab-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+        .tab-content { display: none; padding: 25px; flex: 1; overflow-y: auto; }
+        .tab-content.active { display: block; }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .inv-item { cursor: pointer; transition: 0.3s; }
+        .inv-item:hover { background: rgba(255,255,255,0.08); }
+        .stock-bar { height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin-top: 10px; }
+        .stock-fill { height: 100%; border-radius: 3px; transition: 1s ease-in-out; }
+
+        .btn-add {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+
+        .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .chart-box { height: 250px; }
+
+        .msg { margin-bottom: 15px; padding: 10px; border-radius: 10px; max-width: 85%; }
+        .msg-user { background: var(--glass); align-self: flex-end; margin-left: auto; border: 1px solid var(--glass-border); }
+        .msg-ai { background: rgba(0, 255, 153, 0.05); border-left: 3px solid var(--accent); }
+
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); display: inline-block; margin-right: 5px; }
+
+    </style>
+</head>
+<body>
+
+    <nav>
+        <button class="tab-btn active" onclick="openTab(event, 'tab-assets')"><i data-lucide="cpu"></i> Activos</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-sensors')"><i data-lucide="layout-grid"></i> Sensores</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-charts')"><i data-lucide="line-chart"></i> Gráficas</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-inventory')"><i data-lucide="package"></i> Inventario</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-calendar')"><i data-lucide="calendar"></i> Agenda</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-ai')"><i data-lucide="bot"></i> IA VibraTek</button>
+    </nav>
+
+    <div id="tab-assets" class="tab-content active">
+        <h2 style="color: var(--accent)">VibraTek – Gestión de Activos</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+            <div class="glass-card" style="display: flex; align-items: center; gap: 15px;">
+                <i data-lucide="zap" style="color: var(--info)"></i>
+                <div>
+                    <strong>Motores Industriales</strong>
+                    <div style="font-size: 1.5rem;" id="count-motores">4</div>
+                    <small><span class="status-dot"></span> Online</small>
+                </div>
+            </div>
+            <div class="glass-card" style="display: flex; align-items: center; gap: 15px;">
+                <i data-lucide="droplets" style="color: var(--accent)"></i>
+                <div>
+                    <strong>Bombas Hidráulicas</strong>
+                    <div style="font-size: 1.5rem;" id="count-bombas">2</div>
+                    <small><span class="status-dot"></span> Online</small>
+                </div>
+            </div>
+            <div class="glass-card" style="display: flex; align-items: center; gap: 15px; border: 1px solid var(--accent);">
+                <i data-lucide="gauge" style="color: var(--accent)"></i>
+                <div>
+                    <strong>OEE Global</strong>
+                    <div style="font-size: 1.5rem;" id="global-oee">88.4%</div>
+                    <small>Eficiencia de Planta</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-sensors" class="tab-content">
+        <h2 style="color: var(--accent)">Monitor de Módulos</h2>
+        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:15px;">
+            <div class="glass-card"><h4>Temperatura</h4><div id="v-temp" style="font-size:1.8rem; color:var(--danger)">--</div></div>
+            <div class="glass-card"><h4>Humedad</h4><div id="v-hum" style="font-size:1.8rem; color:var(--info)">--</div></div>
+            <div class="glass-card"><h4>Vibración</h4><div id="v-vib" style="font-size:1.8rem; color:var(--accent)">--</div></div>
+            <div class="glass-card"><h4>WiFi</h4><div style="font-size:1.8rem">Excelente</div></div>
+        </div>
+    </div>
+
+    <div id="tab-charts" class="tab-content">
+        <div class="charts-grid">
+            <div class="glass-card chart-box"><canvas id="chartClimate"></canvas></div>
+            <div class="glass-card chart-box"><canvas id="chartVib"></canvas></div>
+        </div>
+    </div>
+
+    <div id="tab-inventory" class="tab-content">
+        <button class="btn-add" onclick="addNewMaterial()">+ Agregar Material</button>
+        <div class="inventory-grid" id="inventory-list">
+            <div class="glass-card inv-item" onclick="refillStock(this, 'Grasa Industrial')">
+                <div style="display:flex; justify-content:space-between"><span>Grasa Industrial</span><strong class="pct">80%</strong></div>
+                <div class="stock-bar"><div class="stock-fill" style="width:80%; background:var(--accent)"></div></div>
+            </div>
+            <div class="glass-card inv-item" onclick="refillStock(this, 'Aceite')">
+                <div style="display:flex; justify-content:space-between"><span>Aceite Sintético</span><strong class="pct">40%</strong></div>
+                <div class="stock-bar"><div class="stock-fill" style="width:40%; background:var(--warning)"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-calendar" class="tab-content">
+        <div style="display:grid; grid-template-columns: repeat(7, 1fr); gap:10px;" id="cal-grid"></div>
+    </div>
+
+    <div id="tab-ai" class="tab-content">
+        <div class="glass-card" style="max-width: 700px; margin: 0 auto; height: 75vh; display: flex; flex-direction: column;">
+            <div id="chatWindow" style="flex:1; overflow-y:auto; padding:15px; display:flex; flex-direction:column;">
+                <div class="msg msg-ai">Hola Leonardo. Bienvenido a VibraTek. Puedes consultarme el estado de los activos, stock o el reporte de eficiencia OEE.</div>
+            </div>
+            <div style="display:flex; padding:15px; gap:10px; background: rgba(0,0,0,0.2);">
+                <input id="ai-input" placeholder="Ej: ¿Cuál es el OEE hoy?" style="flex:1; background:transparent; border:none; color:white; outline:none;">
+                <button onclick="sendAI()" style="background:var(--accent); border:none; padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:bold;">Consultar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        function openTab(evt, tabName) {
+            let tabcontent = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabcontent.length; i++) { tabcontent[i].style.display = "none"; }
+            let tablinks = document.getElementsByClassName("tab-btn");
+            for (let i = 0; i < tablinks.length; i++) { tablinks[i].className = tablinks[i].className.replace(" active", ""); }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " active";
+        }
+
+        function refillStock(el, name) {
+            const qty = prompt(`¿Cuánto stock quieres rellenar para ${name}?`, "100");
+            if(qty !== null) {
+                const val = parseInt(qty);
+                el.querySelector('.pct').innerText = val + "%";
+                el.querySelector('.stock-fill').style.width = val + "%";
+            }
+        }
+
+        function addNewMaterial() {
+            const name = prompt("Nombre del nuevo material:");
+            if(!name) return;
+            const container = document.getElementById('inventory-list');
+            const newDiv = document.createElement('div');
+            newDiv.className = 'glass-card inv-item';
+            newDiv.onclick = function() { refillStock(this, name); };
+            newDiv.innerHTML = `<div style="display:flex; justify-content:space-between"><span>${name}</span><strong class="pct">100%</strong></div>
+                                <div class="stock-bar"><div class="stock-fill" style="width:100%; background:var(--accent)"></div></div>`;
+            container.appendChild(newDiv);
+        }
+
+        const ctxClimate = document.getElementById('chartClimate').getContext('2d');
+        const chartClimate = new Chart(ctxClimate, {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Temp °C', borderColor: '#ff4444', data: [] }, { label: 'Hum %', borderColor: '#00aaff', data: [] }]},
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const ctxVib = document.getElementById('chartVib').getContext('2d');
+        const chartVib = new Chart(ctxVib, {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Vibración RMS', borderColor: '#00ff99', data: [] }]},
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        setInterval(() => {
+            const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            const t = (Math.random()*2 + 25).toFixed(1);
+            const h = (Math.random()*5 + 40).toFixed(1);
+            const v = (Math.random()*1.5 + 1).toFixed(2);
+            document.getElementById('v-temp').innerText = t + "°C";
+            document.getElementById('v-hum').innerText = h + "%";
+            document.getElementById('v-vib').innerText = v + " mm/s";
+            [chartClimate, chartVib].forEach(c => {
+                if(c.data.labels.length > 10) { c.data.labels.shift(); c.data.datasets.forEach(d => d.data.shift()); }
+                c.data.labels.push(time);
+            });
+            chartClimate.data.datasets[0].data.push(t);
+            chartClimate.data.datasets[1].data.push(h);
+            chartVib.data.datasets[0].data.push(v);
+            chartClimate.update('none'); chartVib.update('none');
+        }, 3000);
+
+        function sendAI() {
+            const win = document.getElementById('chatWindow');
+            const input = document.getElementById('ai-input');
+            const text = input.value.toLowerCase();
+            if(!text) return;
+
+            win.innerHTML += `<div class="msg msg-user">${input.value}</div>`;
+            
+            let response = "Analizando datos de VibraTek...";
+
+            if(text.includes("oee") || text.includes("eficiencia") || text.includes("rendimiento")) {
+                const oee = document.getElementById('global-oee').innerText;
+                response = `El reporte de eficiencia actual (OEE) es del ${oee}. Desglose: Disponibilidad 92%, Rendimiento 98%, Calidad 98%. Todo opera dentro de la clase mundial.`;
+            } else if(text.includes("motores") || text.includes("activos")) {
+                const m = document.getElementById('count-motores').innerText;
+                response = `VibraTek tiene ${m} motores industriales y 2 bombas activas. La telemetría está sincronizada.`;
+            } else if(text.includes("vibracion")) {
+                response = `Vibración actual: ${document.getElementById('v-vib').innerText}. Nivel estable.`;
+            } else if(text.includes("hola")) {
+                response = "¡Hola Leonardo! Ecosistema VibraTek listo. ¿Consultamos el OEE o el stock?";
+            }
+
+            setTimeout(() => {
+                win.innerHTML += `<div class="msg msg-ai">${response}</div>`;
+                win.scrollTop = win.scrollHeight;
+            }, 600);
+            input.value = "";
+        }
+
+        const cal = document.getElementById('cal-grid');
+        for(let i=1; i<=28; i++) {
+            const d = document.createElement('div');
+            d.className = 'glass-card'; d.style.height = "50px"; d.innerText = i;
+            cal.appendChild(d);
+        }
+    </script>
+</body>
+</html>
